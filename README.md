@@ -249,7 +249,7 @@ Alle Einstellungen kommen aus Umgebungsvariablen, eine kommentierte Vorlage ist
 | `MAX_DELETIONS_PER_RUN` | `10` | höchstens so viele Löschungen pro Lauf |
 | `BLOCK_DELETE_IF_SHARED` | `true` | geteilte Bibliotheken (inkl. Links, veröffentlichtes Wiki) und Links in fremden Bibliotheken blockieren die Löschung |
 | `ONLY_LDAP_USERS` | `true` | nur User mit LDAP-Konto; `false` für Seafile ohne LDAP |
-| `EXCLUDE_USERS` | leer | kommagetrennt: LDAP-Login, Mail oder Seafile-ID |
+| `EXCLUDE_USERS` | leer | kommagetrennt: LDAP-Login, Mail oder Seafile-ID; schützt auch nachträglich eingetragene, schon exportierte User vor dem Löschen |
 | `SCHEDULE` | `01:30` | Uhrzeiten der Läufe, kommagetrennt; leer = extern starten |
 | `ARCHIVE_UID`, `ARCHIVE_GID` | root | Besitzer der exportierten Dateien |
 | `HEALTHCHECK_URL` | leer | Healthchecks-Ping-URL; leer = aus |
