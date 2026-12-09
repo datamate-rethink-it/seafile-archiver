@@ -227,6 +227,26 @@ def test_ausgeschlossen_und_ohne_ldap(sf, cfg):
     assert os.listdir(cfg.archive_dir) == ["lokal@example.com"]
 
 
+@pytest.mark.parametrize("change", ["ausgeschlossen", "ohne_ldap"])
+def test_nachtraeglich_ausgenommen_wird_nicht_geloescht(sf, cfg, change):
+    bob = sf.add("bob", lib(), uid=change != "ohne_ldap")
+    first = {"only_ldap_users": False} if change == "ohne_ldap" else {}
+    later = {"exclude_users": frozenset({"bob"})} if change == "ausgeschlossen" else {}
+    go(cfg, **first)
+    assert status(cfg, bob) == "exported"
+    sf.repos[bob][0].head_commit = "c2"  # verändert: auch kein Neu-Export
+    age(cfg)
+    assert go(cfg, **later).items["blocked"]
+    assert not go(cfg, **later).has_events, "nur einmal melden"
+    assert sf.deleted == []
+    assert status(cfg, bob) == "exported"
+    # Ausnahme aufgehoben: Änderung wird neu exportiert, danach normal gelöscht
+    assert go(cfg, **first).items["outdated"]
+    age(cfg)
+    go(cfg, **first)
+    assert sf.deleted == [bob]
+
+
 def test_loeschen_ohne_wirkung_ist_ein_fehler(sf, cfg):
     bob = sf.add("bob", lib())
     go(cfg)

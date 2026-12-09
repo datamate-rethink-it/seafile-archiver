@@ -325,6 +325,14 @@ class Archiver:
             if user is None or user.is_active:
                 continue  # bereits in _check_reactivated behandelt
 
+            # Ausschluss gilt auch für bereits exportierte User, z.B. nachträglich eingetragen
+            if _is_excluded(self.cfg, user):
+                self._block(user, st, "In EXCLUDE_USERS eingetragen, wird nicht gelöscht")
+                continue
+            if self.cfg.only_ldap_users and not user.uid:
+                self._block(user, st, "Kein LDAP-Konto (ONLY_LDAP_USERS=true), wird nicht gelöscht")
+                continue
+
             exported = self.state.repos_of(email)
             current = self.db.owned_repos(email)
             blockers, outdated = [], []
@@ -363,11 +371,7 @@ class Archiver:
                 continue
 
             if blockers:
-                reason = "\n".join(blockers)
-                if reason != st["blocked_reason"]:  # nur bei Änderung melden, nicht jede Nacht
-                    self.report.add("blocked", f"{user.label}\n{reason}")
-                    if not self.cfg.dry_run:
-                        self.state.upsert_user(email, blocked_reason=reason)
+                self._block(user, st, "\n".join(blockers))
                 continue
 
             if deleted >= self.cfg.max_deletions_per_run:
@@ -387,6 +391,12 @@ class Archiver:
             self.report.add("postponed", f"{postponed} weitere fällige User, maximal "
                                          f"{self.cfg.max_deletions_per_run} pro Lauf (MAX_DELETIONS_PER_RUN)")
         return re_export
+
+    def _block(self, user: User, st, reason: str) -> None:
+        if reason != st["blocked_reason"]:  # nur bei Änderung melden, nicht jede Nacht
+            self.report.add("blocked", f"{user.label}\n{reason}")
+            if not self.cfg.dry_run:
+                self.state.upsert_user(user.email, blocked_reason=reason)
 
 
 def run_once(cfg: Config) -> Report:
