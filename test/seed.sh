@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Legt Testdaten an: bob (wird deaktiviert) mit allen Sonderfällen (auch Freigabe- und
-# Upload-Links), carol bleibt aktiv.
+# Upload-Links, eigene und in carols Bibliothek), carol bleibt aktiv.
 # Voraussetzung: Stack läuft (docker compose up -d), .env mit Passwörtern.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -100,6 +100,7 @@ upload $P / "$TMP/Angebot Ä.txt"; upload $P /2025/Q4 "$TMP/gross.bin"; upload $
 G=$(mklib "Geteilt mit Carol")
 upload $G / "$TMP/protokoll.txt"
 carol_id=$(api_as "$TC" $S/api2/account/info/ | jq -r .email)
+bob_id=$(api $S/api2/account/info/ | jq -r .email)
 share_with "$TB" $G $carol_id rw
 share_link "$TC" $G / >/dev/null                 # Link einer Kollegin auf bobs Bibliothek
 
@@ -109,6 +110,14 @@ mkdir_ $L /Freigabe; mkdir_ $L /Eingang; mkdir_ $L /Abgelaufen
 share_link "$TB" $L /Freigabe >/dev/null
 upload_link "$TB" $L /Eingang
 expire "$(share_link "$TB" $L /Abgelaufen 1)"
+
+# Links, die bob in carols Bibliothek angelegt hat, verschwinden mit ihm
+T=$(mklib_as "$TC" Team-Ablage)
+mkdir_as "$TC" $T /Bob-Freigabe; mkdir_as "$TC" $T /Bob-Eingang; mkdir_as "$TC" $T /Bob-Abgelaufen
+share_with "$TC" $T $bob_id rw
+share_link "$TB" $T /Bob-Freigabe >/dev/null
+upload_link "$TB" $T /Bob-Eingang
+expire "$(share_link "$TB" $T /Bob-Abgelaufen 1)"
 
 mklib Tresor geheim123 >/dev/null
 mklib Leer >/dev/null

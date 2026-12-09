@@ -14,7 +14,7 @@ class FakeSeafile:
     """Datenbank und Admin-API in einem."""
 
     def __init__(self):
-        self.users, self.repos, self.groups, self.deleted = {}, {}, {}, []
+        self.users, self.repos, self.groups, self.links, self.deleted = {}, {}, {}, {}, []
         self.delete_works = True
 
     def add(self, name, *repos, active=False, uid=True):
@@ -28,6 +28,7 @@ class FakeSeafile:
     def get_user(self, email): return self.users.get(email)
     def owned_repos(self, email): return list(self.repos.get(email, []))
     def owned_groups(self, email): return self.groups.get(email, [])
+    def foreign_links(self, email): return self.links.get(email, [])
 
     def delete_user(self, email):
         self.deleted.append(email)
@@ -144,7 +145,7 @@ def test_reaktivierter_user_wird_nicht_geloescht(sf, cfg):
     assert status(cfg, bob) == "exported"
 
 
-@pytest.mark.parametrize("change", ["geteilt", "verschluesselt", "neu", "gruppe"])
+@pytest.mark.parametrize("change", ["geteilt", "verschluesselt", "neu", "gruppe", "fremder_link"])
 def test_blockaden(sf, cfg, change):
     repos = [lib()]
     if change == "geteilt":
@@ -154,6 +155,8 @@ def test_blockaden(sf, cfg, change):
     bob = sf.add("bob", *repos)
     if change == "gruppe":
         sf.groups[bob] = ["Vertrieb"]
+    if change == "fremder_link":
+        sf.links[bob] = ["1 Freigabelink in „Team“"]
     go(cfg)
     if change == "neu":
         sf.repos[bob].append(lib("Neu"))
@@ -165,6 +168,7 @@ def test_blockaden(sf, cfg, change):
 
 def test_geteilt_blockiert_nicht_wenn_abgeschaltet(sf, cfg):
     bob = sf.add("bob", lib(shared_with=["alice"]))
+    sf.links[bob] = ["1 Freigabelink in „Team“"]
     go(cfg)
     age(cfg)
     go(cfg, block_delete_if_shared=False)

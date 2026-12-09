@@ -342,6 +342,11 @@ class Archiver:
                     blockers.append(f"{r.name}: geteilt mit {', '.join(r.shared_with)}, "
                                     "bitte übertragen oder Freigaben entfernen")
 
+            if self.cfg.block_delete_if_shared:
+                for links in self.db.foreign_links(email):
+                    blockers.append(f"{links}, vom User angelegt, verschwinden mit ihm: bei Bedarf von "
+                                    "Kollegen neu anlegen lassen, dann löschen (Systemverwaltung → Links)")
+
             for group in self.db.owned_groups(email):
                 blockers.append(f"Besitzer der Gruppe „{group}“, bitte Gruppe übertragen "
                                 "(Systemverwaltung → Gruppen → Menü der Gruppe → Übertragen)")

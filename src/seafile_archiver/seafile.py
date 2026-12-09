@@ -116,6 +116,29 @@ class SeafileDB:
         )
         return [r["group_name"] for r in rows]
 
+    def foreign_links(self, email: str) -> list[str]:
+        """Gültige Links, die der User in fremden Bibliotheken (z.B. Gruppenbibliotheken)
+        angelegt hat. Seahub löscht beim Löschen des Users alle Links, die er angelegt hat.
+        Links in eigenen Bibliotheken erfasst _shares."""
+        s, h = self.cfg.seafile_db, self.cfg.seahub_db
+        result = []
+        for table, label in (("share_fileshare", "Freigabelink"), ("share_uploadlinkshare", "Upload-Link")):
+            for r in self._query(
+                f"""
+                SELECT COALESCE(i.name, l.repo_id) AS repo, COUNT(*) AS n
+                FROM {h}.{table} l
+                JOIN {s}.Repo r           ON r.repo_id = l.repo_id   -- Reste gelöschter Bibliotheken zählen nicht
+                LEFT JOIN {s}.RepoInfo i  ON i.repo_id = l.repo_id
+                WHERE l.username = %s AND (l.expire_date IS NULL OR l.expire_date > %s)
+                  AND l.repo_id NOT IN (SELECT repo_id FROM {s}.RepoOwner WHERE owner_id = %s)
+                GROUP BY repo
+                ORDER BY repo
+                """,
+                (email, datetime.now(), email),
+            ):
+                result.append(f"{r['n']} {label}{'s' if r['n'] > 1 else ''} in „{r['repo']}“")
+        return result
+
     def owned_repos(self, email: str) -> list[Repo]:
         """Eigene Bibliotheken des Users, ohne virtuelle Repos (Unterordner-Freigaben)."""
         s = self.cfg.seafile_db
