@@ -81,9 +81,11 @@ stateDiagram-v2
 - **Blockiert** ist die Löschung, solange der User
   - eine **verschlüsselte** Bibliothek besitzt (ohne Passwort nicht exportierbar),
   - eine **geteilte** Bibliothek besitzt, auch wenn nur ein Unterordner geteilt ist (sonst
-    verlören Kollegen still den Zugriff). Die IT entscheidet in Seafile: auf einen Nachfolger
-    **übertragen** (sie bleibt erhalten) oder die **Freigabe entfernen** (sie wird mit dem
-    User gelöscht),
+    verlören Kollegen still den Zugriff). Als geteilt zählen Freigaben an User, Gruppen und
+    Abteilungen, gültige **Freigabe- und Upload-Links** (auch von Kollegen angelegte; abgelaufene
+    zählen nicht) und ein **veröffentlichtes Wiki**. Die IT entscheidet in Seafile: auf einen
+    Nachfolger **übertragen** (sie bleibt mit Freigaben und Links erhalten) oder die **Freigaben
+    entfernen**, Links löschen bzw. das Wiki zurückziehen (sie wird mit dem User gelöscht),
   - **Besitzer einer Gruppe** ist. Nach dem Löschen wäre die Gruppe verwaist und ließe sich
     nicht mehr übertragen ([Forum](https://forum.seafile.com/t/issue-when-transferring-groups-from-deleted-user-to-new-owner/14484)).
     Übertragen über Systemverwaltung → Gruppen → Menü der Gruppe → Übertragen.
@@ -241,7 +243,7 @@ Alle Einstellungen kommen aus Umgebungsvariablen, eine kommentierte Vorlage ist
 | `SEAFILE_URL`, `SEAFILE_API_TOKEN` | – | nur für das Löschen nötig |
 | `MAX_USERS_PER_RUN` | `5` | Abbruch, wenn mehr User neu deaktiviert sind |
 | `MAX_DELETIONS_PER_RUN` | `10` | höchstens so viele Löschungen pro Lauf |
-| `BLOCK_DELETE_IF_SHARED` | `true` | geteilte Bibliotheken blockieren die Löschung |
+| `BLOCK_DELETE_IF_SHARED` | `true` | geteilte Bibliotheken (inkl. Links, veröffentlichtes Wiki) blockieren die Löschung |
 | `ONLY_LDAP_USERS` | `true` | nur User mit LDAP-Konto; `false` für Seafile ohne LDAP |
 | `EXCLUDE_USERS` | leer | kommagetrennt: LDAP-Login, Mail oder Seafile-ID |
 | `SCHEDULE` | `01:30` | Uhrzeiten der Läufe, kommagetrennt; leer = extern starten |
@@ -255,6 +257,11 @@ Alle Einstellungen kommen aus Umgebungsvariablen, eine kommentierte Vorlage ist
 - **Keine Prüfung der Band-Sicherung.** Gelöscht wird allein nach Ablauf von
   `DELETE_AFTER_DAYS`. Die Frist muss deutlich länger sein als ein Band-Zyklus, mit Reserve für
   eine fehlgeschlagene Sicherung, und die Band-Sicherung muss selbst überwacht werden.
+- **Freigaben an alle User werden nicht erkannt.** Eine Bibliothek, die für alle User
+  freigegeben ist, blockiert die Löschung nicht und verschwindet mit dem User für alle. Normale User dürfen das standardmäßig
+  nicht (`can_add_public_repo`); betroffen sind vor allem Admin-Accounts und Rollen mit diesem
+  Recht sowie Bibliotheken, die schon freigegeben übertragen wurden. Solche Bibliotheken vor
+  dem Ablauf der Frist auf einen Nachfolger übertragen.
 - **Seafile-Papierkorb als Sicherheitsnetz.** Gelöschte Bibliotheken lassen sich dort
   wiederherstellen (Systemverwaltung → Bibliotheken → Papierkorb), solange er nicht geleert
   ist. Danach gehören sie noch dem gelöschten User und müssen auf einen bestehenden Account

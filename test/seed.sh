@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Legt Testdaten an: bob (wird deaktiviert) mit allen Sonderfällen, carol bleibt aktiv.
+# Legt Testdaten an: bob (wird deaktiviert) mit allen Sonderfällen (auch Freigabe- und
+# Upload-Links), carol bleibt aktiv.
 # Voraussetzung: Stack läuft (docker compose up -d), .env mit Passwörtern.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -65,10 +66,23 @@ docker compose exec -T seafile /opt/seafile/seafile-server-latest/pro/pro.py lda
 
 token() { curl -sf -d username=$1 -d password=test-$1-123 $S/api2/auth-token/ | jq -r .token; }
 TB=$(token bob); TC=$(token carol)
-api() { curl -sf -H "Authorization: Token $TB" "$@"; }
-mklib() { api -d name="$1" ${2:+-d passwd=$2} $S/api2/repos/ | jq -r .repo_id; }
+api_as() { local t=$1; shift; curl -sf -H "Authorization: Token $t" "$@"; }
+api() { api_as "$TB" "$@"; }
+mklib_as() { api_as "$1" -d name="$2" ${3:+-d passwd=$3} $S/api2/repos/ | jq -r .repo_id; }
+mklib() { mklib_as "$TB" "$@"; }
 enc() { jq -rn --arg p "$1" '$p|@uri'; }
-mkdir_() { api -X POST -d operation=mkdir "$S/api2/repos/$1/dir/?p=$(enc "$2")" >/dev/null; }
+mkdir_as() { api_as "$1" -X POST -d operation=mkdir "$S/api2/repos/$2/dir/?p=$(enc "$3")" >/dev/null; }
+mkdir_() { mkdir_as "$TB" "$@"; }
+share_with() { # token, bibliothek, empfänger (Seafile-ID), rechte
+  api_as "$1" -X PUT "$S/api2/repos/$2/dir/shared_items/?p=/" -d share_type=user -d permission="$4" -d username="$3" >/dev/null; }
+share_link() { # token, bibliothek, pfad[, tage gültig] → Link-Token (ein Link je User und Pfad)
+  api_as "$1" -d repo_id="$2" -d path="$3" ${4:+-d expire_days=$4} $S/api/v2.1/share-links/ | jq -r .token; }
+upload_link() { # token, bibliothek, ordner
+  api_as "$1" -d repo_id="$2" -d path="$3" $S/api/v2.1/upload-links/ >/dev/null; }
+expire() { # Freigabelinks per Token als abgelaufen markieren; die API nimmt kein Datum in der Vergangenheit
+  local tokens; tokens=$(printf "'%s'," "$@")
+  docker compose exec -T mariadb mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e \
+    "UPDATE seahub_db.share_fileshare SET expire_date = NOW() - INTERVAL 1 DAY WHERE token IN (${tokens%,})"; }
 upload() { # repo, zielordner, datei
   local link; link=$(api "$S/api2/repos/$1/upload-link/?p=$(enc "$2")" | tr -d '"')
   api -F file=@"$3" -F parent_dir="$2" "$link?ret-json=1" >/dev/null; }
@@ -85,8 +99,16 @@ upload $P / "$TMP/Angebot Ä.txt"; upload $P /2025/Q4 "$TMP/gross.bin"; upload $
 
 G=$(mklib "Geteilt mit Carol")
 upload $G / "$TMP/protokoll.txt"
-carol_id=$(curl -sf -H "Authorization: Token $TC" $S/api2/account/info/ | jq -r .email)
-api -X PUT "$S/api2/repos/$G/dir/shared_items/?p=/" -d share_type=user -d permission=rw -d username=$carol_id >/dev/null
+carol_id=$(api_as "$TC" $S/api2/account/info/ | jq -r .email)
+share_with "$TB" $G $carol_id rw
+share_link "$TC" $G / >/dev/null                 # Link einer Kollegin auf bobs Bibliothek
+
+# Links blockieren die Löschung; abgelaufene nicht
+L=$(mklib "Mit Links")
+mkdir_ $L /Freigabe; mkdir_ $L /Eingang; mkdir_ $L /Abgelaufen
+share_link "$TB" $L /Freigabe >/dev/null
+upload_link "$TB" $L /Eingang
+expire "$(share_link "$TB" $L /Abgelaufen 1)"
 
 mklib Tresor geheim123 >/dev/null
 mklib Leer >/dev/null

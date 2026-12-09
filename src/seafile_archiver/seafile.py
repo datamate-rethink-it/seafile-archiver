@@ -7,6 +7,7 @@ ausschließlich über die Admin-API, damit Seahub selbst aufräumt
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from urllib.parse import quote
 
 import pymysql
@@ -150,9 +151,9 @@ class SeafileDB:
         return list(repos.values())
 
     def _shares(self, repo_ids: list[str]) -> list[tuple[str, str]]:
-        """Freigaben der Bibliotheken als (repo_id, Empfänger).
+        """Freigaben der Bibliotheken als (repo_id, Empfänger): User, Gruppen und gültige Links.
 
-        Freigaben von Unterordnern hängen an einer virtuellen Bibliothek mit eigener ID
+        Nicht erfasst: Freigaben an alle User (InnerPubRepo), siehe README. Freigaben von Unterordnern hängen an einer virtuellen Bibliothek mit eigener ID
         (VirtualRepo) und werden der Ursprungsbibliothek zugeordnet.
         """
         s, c, h = self.cfg.seafile_db, self.cfg.ccnet_db, self.cfg.seahub_db
@@ -184,8 +185,38 @@ class SeafileDB:
             """,
             ids,
         )
+        # Links verschwinden mit der Bibliothek, auch die von Kollegen mit Schreibrecht.
+        # Abgelaufene zählen nicht. Seahub speichert expire_date als lokale Zeit ohne Zone
+        # (USE_TZ = False), deshalb die lokale Zeit des Archivers statt NOW() der Datenbank.
+        links = []
+        for table, label in (("share_fileshare", "Freigabelink"), ("share_uploadlinkshare", "Upload-Link")):
+            for r in self._query(
+                f"""
+                SELECT repo_id, COUNT(*) AS n FROM {h}.{table}
+                WHERE repo_id IN ({marks}) AND (expire_date IS NULL OR expire_date > %s)
+                GROUP BY repo_id
+                """,
+                [*ids, datetime.now()],
+            ):
+                links.append({"repo_id": r["repo_id"], "target": f"{r['n']} {label}{'s' if r['n'] > 1 else ''}"})
+
+        # Veröffentlichtes Wiki (Seafile 12+: ein Wiki ist eine Bibliothek); die öffentliche
+        # Adresse verschwindet mit ihr. Zurückziehen löscht die Zeile.
+        try:
+            wikis = [
+                {"repo_id": r["repo_id"], "target": "veröffentlichtes Wiki"
+                 + (f" /wiki/publish/{r['publish_url']}/" if r["publish_url"] else "")}
+                for r in self._query(
+                    f"SELECT repo_id, publish_url FROM {h}.wiki_wiki2_publish WHERE repo_id IN ({marks})", ids
+                )
+            ]
+        except pymysql.err.ProgrammingError as e:
+            if e.args[0] != 1146:  # Tabelle fehlt: Seafile vor 12 kennt keine veröffentlichten Wikis
+                raise
+            wikis = []
+
         result = []
-        for r in users + groups:
+        for r in users + groups + links + wikis:
             repo_id, path = origin[r["repo_id"]]
             result.append((repo_id, r["target"] + (f" (Ordner {path})" if path else "")))
         return result
