@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Altbestand freigeben</title>
+<meta name="claude:search" content="Handlungsanweisung für Seafile-Administratoren zum Probelauf des seafile-archiver. Ein kommentierter Beispielbericht zeigt, welche Entscheidungen pro deaktiviertem User und pro markierter Bibliothek zu treffen sind, mit Befehlen und einer Beispiel-Entscheidungstabelle. Helles, sachliches Dokument in Schwarz, Weiß und Blau.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: ein Betriebshandbuch für einen Administrator, sachlich und vollständig
+   IDEA ein ausgedruckter Probelauf-Bericht, den jemand mit Buchstaben am Rand kommentiert hat
+   PICTURE der Beispielbericht in Monospace, mit Randmarken A–G, daneben die Legende
+   COLOUR immer hell: weißer Grund, fast schwarze Schrift, ein nüchternes Blau, Rot nur für Blockaden
+   TYPE IBM Plex Sans für Text, IBM Plex Mono für Bericht und Befehle
+   LAYOUT Titel und Kernsatz oben, Bericht in voller Breite, Legende darunter in zwei Spalten */
+:root{color-scheme:light;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#17191d,#e8eaed);--muted:light-dark(#555b65,#a3a9b3);--line:light-dark(#d9dce1,#2c3038);--paper:light-dark(#f4f6f8,#1a1d22);--blue:light-dark(#1d5fbf,#7fb0ff);--blue-bg:light-dark(#e8f0fc,#17263d);--red:light-dark(#b3261e,#ff8a80);--red-bg:light-dark(#fbeceb,#3a1c1b)}
+:root[data-theme]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(5vw,16px)}
+header{padding:clamp(28px,5vw,56px) 0 20px}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:26px;line-height:1.2;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:19px;max-width:62ch}
+.note{color:var(--muted);font-size:14px}
+code,pre,.rep{font-family:"IBM Plex Mono",ui-monospace,monospace}
+code{font-size:.9em;background:var(--paper);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+nav.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px}
+nav a{color:var(--blue);text-decoration:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+section{padding:clamp(28px,4vw,48px) 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+.premise{border-left:4px solid var(--blue);background:var(--blue-bg);padding:14px 18px;margin:18px 0 0;max-width:80ch}
+.premise p{margin:0}
+.fig{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:8px}
+.rep{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:16px 0;font-size:13.5px;line-height:1.7;overflow-x:auto}
+.rep div{display:grid;grid-template-columns:44px max-content;white-space:pre}
+.rep b{font-weight:600}
+.mk{justify-self:center;align-self:center;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 13px/1 "IBM Plex Sans",sans-serif;color:#fff;background:var(--blue)}
+.mk.r{background:var(--red)}
+.mk.g{background:var(--muted)}
+.hl{background:var(--blue-bg)}
+.hl.r{background:var(--red-bg)}
+.legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+@media(max-width:720px){.legend{grid-template-columns:minmax(0,1fr)}}
+.legend li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.legend .mk{justify-self:start;margin-top:2px}
+.legend a{color:inherit;text-decoration:none}
+.legend a:hover strong{text-decoration:underline}
+.legend a span{display:block;color:var(--muted);font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+@media(max-width:720px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{border:1px solid var(--line);border-radius:8px;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.card h3{display:flex;gap:10px;align-items:center}
+.card dl{margin:4px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;font-size:15.5px}
+.card dt{color:var(--muted)}
+.card dd{margin:0}
+.card.r{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.cmd{position:relative;margin:10px 0 4px}
+.cmd pre{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px 84px 12px 14px;margin:0;font-size:14px;overflow-x:auto}
+.cmd button{position:absolute;top:6px;right:6px;min-height:36px;padding:0 12px;font:600 14px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer}
+.cmd button:hover{border-color:var(--blue);color:var(--blue)}
+.cmd button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+ol.steps{margin:16px 0 0;padding-left:1.3em;display:grid;gap:18px;max-width:80ch}
+ol.steps li::marker{font-weight:700;color:var(--blue)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15.5px;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:14px}
+td:first-child{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+td .mk{display:inline-grid;margin-right:6px;vertical-align:-6px}
+.later{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+@media(max-width:820px){.later{grid-template-columns:minmax(0,1fr)}}
+.later div{border-top:3px solid var(--line);padding-top:10px}
+footer{padding:28px 0 48px;color:var(--muted);font-size:14px}
+@page{size:A4;margin:14mm 14mm 16mm}
+@media print{
+html{font-size:10pt}
+body{font-size:10pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wrap{max-width:none;padding:0}
+header{padding:0 0 8pt}
+h1{font-size:20pt;margin-bottom:6pt}
+h2{font-size:14pt;margin-bottom:6pt}
+h3{font-size:11pt}
+.lead{font-size:11pt}
+p{max-width:none;margin-bottom:6pt}
+.note,.legend a span,th{font-size:8.5pt}
+.premise{padding:8pt 12pt;margin-top:8pt;max-width:none}
+nav.scroll,.cmd button{display:none}
+section{padding:12pt 0;border-bottom:0}
+h2,h3{break-after:avoid}
+.rep{break-inside:avoid}
+.rep{font-size:8pt;line-height:1.55;padding:8pt 0;overflow:visible}
+.rep div{grid-template-columns:26px max-content}
+.mk{width:16px;height:16px;font-size:9pt}
+.fig{gap:12pt}
+.legend{gap:6pt 20pt}
+.legend li{grid-template-columns:20px minmax(0,1fr);gap:6px}
+.cmd pre{padding:6pt 8pt;font-size:8.5pt;white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible}
+.cards{gap:10pt;margin-top:10pt}
+.card{padding:10pt 12pt;break-inside:avoid}
+.card dl{font-size:9.5pt;gap:2pt 10pt}
+table{font-size:9pt}
+th,td{padding:5pt 6pt}
+td:first-child{font-size:8.5pt}
+tr,.later div,ol.steps li{break-inside:avoid}
+ol.steps{gap:8pt;max-width:none}
+.later{gap:10pt;grid-template-columns:repeat(3,minmax(0,1fr))}
+td:first-child{white-space:nowrap;overflow-wrap:normal}
+footer{display:none}
+}
+@media(max-width:600px){body{font-size:16px}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font:600 13px "IBM Plex Sans",sans-serif}.rep{font-size:12.5px}.rep div{grid-template-columns:36px max-content}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Altbestand freigeben: was Sie nach dem Probelauf entscheiden</h1>
+<p class="lead">Der Probelauf des seafile-archiver zeigt, was das Tool mit den bereits deaktivierten Usern tun würde. Bevor es live läuft, entscheiden Sie für jeden User, ob er archiviert, behalten, ohne Archiv gelöscht oder wieder aktiviert wird, und klären die markierten Bibliotheken.</p>
+<p class="note">Alle Namen, Größen und IDs in diesem Dokument sind Beispiele.</p>
+<div class="premise"><p><strong>Grundannahme: Deaktiviert heißt ausgeschieden.</strong> Jeder deaktivierte User mit LDAP-Konto wird archiviert, auch wenn er schon vor Jahren deaktiviert wurde. Was davon abweichen soll, legen Sie mit den Entscheidungen unten fest. In dieser Phase wird nichts gelöscht: Das Löschen ist aus, bis es später ausdrücklich eingeschaltet wird.</p></div>
+</header>
+
+<nav class="scroll" aria-label="Abschnitte">
+<a href="#bericht">Bericht lesen</a>
+<a href="#user">Pro User: A–D</a>
+<a href="#bibliotheken">Markierte Bibliotheken: E–G</a>
+<a href="#beispiel">Beispiel-Entscheidungen</a>
+<a href="#ablauf">Ablauf</a>
+<a href="#spaeter">Was später noch kommt</a>
+</nav>
+
+<section id="bericht">
+<h2>So lesen Sie den Bericht</h2>
+<p>Den Bericht erzeugen Sie mit dem Probelauf. Am Ende der Ausgabe steht die Zusammenfassung; nur sie ist hier abgebildet. Die Buchstaben am Rand verweisen auf die Entscheidungen unten.</p>
+<div class="cmd"><pre>docker exec seafile-archiver seafile-archiver run --dry-run --max-users 40</pre><button type="button" data-copy>Kopieren</button></div>
+<p class="note">Die Zahl hinter <code>--max-users</code> muss mindestens so groß sein wie die Zahl der deaktivierten User. Ist sie zu klein, bricht der Probelauf ab und nennt die nötige Zahl.</p>
+
+<div class="fig">
+<div class="rep" role="img" aria-label="Kommentierter Beispielbericht eines Probelaufs">
+<div><span></span><b>Seafile-Archivierung, Lauf vom 10.12.2026 09:39</b></div>
+<div><span></span>PROBELAUF: Es wurde nichts exportiert, gelöscht oder protokolliert.</div>
+<div><span></span> </div>
+<div><span></span><b>Würde exportieren (Probelauf):</b></div>
+<div class="hl"><span class="mk">A</span>  - anna.schmidt@beispiel.de → /archiv/anna.schmidt@beispiel.de</div>
+<div><span></span>    Projekte (12,4 GB)</div>
+<div class="hl r"><span class="mk r">F</span>    Auswertungen 2023 (3,1 GB)  [geteilt mit: Gruppe Forschung]</div>
+<div class="hl r"><span class="mk r">F</span>    Panel-Datensatz (48,2 GB)  [geteilt mit: 1 Freigabelink]</div>
+<div class="hl"><span class="mk">A</span>  - jonas.weber@beispiel.de → /archiv/jonas.weber@beispiel.de</div>
+<div><span></span>    Meine Bibliothek (820,5 MB)</div>
+<div class="hl"><span class="mk">A</span>  - lena.hoffmann@beispiel.de → /archiv/lena.hoffmann@beispiel.de</div>
+<div><span></span>    Lehre (2,3 GB)</div>
+<div><span class="mk g">G</span>    Entwürfe (?)</div>
+<div class="hl"><span class="mk">C</span>  - markus.klein@beispiel.de → /archiv/markus.klein@beispiel.de</div>
+<div><span></span>    Meine Bibliothek (156,0 MB)</div>
+<div class="hl"><span class="mk">B</span>  - petra.wolf@beispiel.de → /archiv/petra.wolf@beispiel.de</div>
+<div class="hl r"><span class="mk r">F</span>    Klimadaten (21,7 GB)  [geteilt mit: kai.lorenz@beispiel.de]</div>
+<div><span></span>    Meine Bibliothek (1,2 GB)</div>
+<div class="hl"><span class="mk">D</span>  - tobias.berg@beispiel.de → /archiv/tobias.berg@beispiel.de</div>
+<div><span></span>    Meine Bibliothek (4,6 GB)</div>
+<div class="hl r"><span class="mk r">F</span>    Methoden (310,4 MB)  [geteilt mit: veröffentlichtes Wiki]</div>
+<div><span></span>  Summe: 6 User, 11 Bibliotheken, 94,8 GB (Größe von 1 Bibliothek(en) unbekannt)</div>
+<div><span></span> </div>
+<div><span></span><b>Verschlüsselte Bibliotheken, nicht exportiert (bitte manuell klären):</b></div>
+<div class="hl r"><span class="mk r">E</span>  - lena.hoffmann@beispiel.de: privat (3f9a1c2e-7b4d-4e8a-9c61-0d5e2f8b7a14)</div>
+</div>
+
+<ul class="legend">
+<li><span class="mk">A</span><a href="#a"><strong>Archivieren</strong><span>Der Normalfall. Nichts zu tun.</span></a></li>
+<li><span class="mk">B</span><a href="#b"><strong>Account bleibt unangetastet</strong><span>Elternzeit, Sabbatical, Funktionskonto: in <code>EXCLUDE_USERS</code> eintragen.</span></a></li>
+<li><span class="mk">C</span><a href="#c"><strong>Weg ohne Archiv</strong><span>Daten werden nicht gebraucht: User vorher in Seafile löschen.</span></a></li>
+<li><span class="mk">D</span><a href="#d"><strong>Versehentlich deaktiviert</strong><span>User wird noch gebraucht: wieder aktivieren.</span></a></li>
+<li><span class="mk r">E</span><a href="#e"><strong>Verschlüsselte Bibliothek</strong><span>Wird nicht exportiert. Übertragen, entschlüsseln oder bewusst verwerfen.</span></a></li>
+<li><span class="mk r">F</span><a href="#f"><strong>Geteilte Bibliothek</strong><span>Wird exportiert. Klären, ob sie auf einen Nachfolger übergehen soll.</span></a></li>
+<li><span class="mk g">G</span><a href="#g"><strong>Größe unbekannt</strong><span>Nur ein Hinweis, kein Handlungsbedarf.</span></a></li>
+</ul>
+</div>
+<p class="note" style="margin-top:16px">Die Buchstaben A–D stehen nicht im Bericht. Sie sind Ihre Entscheidung; im Beispiel ist für jeden User eine Möglichkeit eingetragen. E–G erkennen Sie an den Markierungen im Bericht.</p>
+</section>
+
+<section id="user">
+<h2>Pro User: eine von vier Möglichkeiten</h2>
+<p>Gehen Sie die Liste unter „Würde exportieren“ User für User durch. Für jeden gilt genau eine der folgenden Möglichkeiten.</p>
+<div class="cards">
+<div class="card" id="a"><h3><span class="mk">A</span>Archivieren</h3>
+<dl><dt>Wann</dt><dd>Die Person ist ausgeschieden, die Daten sollen ins Archiv.</dd>
+<dt>Zu tun</dt><dd>Nichts. Das ist der Standard.</dd>
+<dt>Ergebnis</dt><dd>Alle eigenen Bibliotheken landen als normale Ordner im Archiv, mit Prüfsummen.</dd></dl></div>
+
+<div class="card" id="b"><h3><span class="mk">B</span>Account bleibt unangetastet</h3>
+<dl><dt>Wann</dt><dd>Der Account ist nur pausiert, z.B. Elternzeit oder Sabbatical, oder es ist ein Funktionskonto.</dd>
+<dt>Zu tun</dt><dd>In der <code>.env</code> in <code>EXCLUDE_USERS</code> eintragen, kommagetrennt (Login, Mailadresse oder Seafile-ID). Danach den Container neu erstellen.</dd>
+<dt>Ergebnis</dt><dd>Der User wird weder archiviert noch jemals gelöscht, auch nicht nachträglich.</dd></dl>
+<div class="cmd"><pre>EXCLUDE_USERS=petra.wolf@beispiel.de,kurs-konto@beispiel.de</pre><button type="button" data-copy>Kopieren</button></div>
+<div class="cmd"><pre>docker compose up -d</pre><button type="button" data-copy>Kopieren</button></div>
+<p class="note">Wichtig: <code>docker compose restart</code> übernimmt Änderungen an der <code>.env</code> nicht.</p></div>
+
+<div class="card" id="c"><h3><span class="mk">C</span>Weg ohne Archiv</h3>
+<dl><dt>Wann</dt><dd>Die Daten werden nicht gebraucht: Testkonten, Praktikanten ohne relevante Ablage, bereits anderweitig gesicherte Daten.</dd>
+<dt>Zu tun</dt><dd>Den User vorher selbst in Seafile löschen: Systemverwaltung → Benutzer → User auswählen → Löschen.</dd>
+<dt>Ergebnis</dt><dd>Er verschwindet aus der Liste. Seine Bibliotheken liegen noch im Seafile-Papierkorb, bis dieser geleert wird.</dd></dl></div>
+
+<div class="card" id="d"><h3><span class="mk">D</span>Versehentlich deaktiviert</h3>
+<dl><dt>Wann</dt><dd>Die Person arbeitet noch und braucht den Account, er wurde z.B. durch einen falschen LDAP-Filter deaktiviert.</dd>
+<dt>Zu tun</dt><dd>Mit LDAP: Ursache im Verzeichnis beheben (Account aktiv, in der richtigen Gruppe), dann reaktiviert der nächste Sync ihn. Ohne LDAP: Systemverwaltung → Benutzer → Status auf aktiv.</dd>
+<dt>Ergebnis</dt><dd>Aktive User fasst das Tool nie an.</dd></dl></div>
+</div>
+</section>
+
+<section id="bibliotheken">
+<h2>Markierte Bibliotheken: E bis G</h2>
+<p>Unabhängig von der Entscheidung pro User weist der Bericht auf einzelne Bibliotheken hin. Sie blockieren den Export der übrigen Bibliotheken nicht, müssen aber geklärt sein, bevor der User später gelöscht werden kann.</p>
+<div class="cards">
+<div class="card r" id="e"><h3><span class="mk r">E</span>Verschlüsselte Bibliothek</h3>
+<dl><dt>Erkennbar</dt><dd>Eigener Abschnitt „Verschlüsselte Bibliotheken, nicht exportiert“.</dd>
+<dt>Problem</dt><dd>Ohne das Passwort kann das Tool den Inhalt nicht lesen. Die Bibliothek kommt nicht ins Archiv, und der User wird nicht gelöscht, solange er sie besitzt.</dd>
+<dt>Optionen</dt><dd><strong>Übertragen</strong> an jemanden, der das Passwort kennt (Systemverwaltung → Bibliotheken → Menü → Übertragen). Oder mit dem Passwort öffnen, den Inhalt in eine <strong>unverschlüsselte</strong> Bibliothek des Users kopieren und die verschlüsselte löschen; dann wird der Inhalt mit archiviert. Oder bewusst <strong>verwerfen</strong>: die Bibliothek löschen.</dd></dl></div>
+
+<div class="card r" id="f"><h3><span class="mk r">F</span>Geteilte Bibliothek</h3>
+<dl><dt>Erkennbar</dt><dd><code>[geteilt mit: …]</code> hinter der Bibliothek: Kollegen, Gruppen, Abteilungen, gültige Freigabe- oder Upload-Links oder ein veröffentlichtes Wiki.</dd>
+<dt>Problem</dt><dd>Exportiert wird sie normal. Würde der User aber gelöscht, verlören alle anderen still den Zugriff. Deshalb blockiert sie später seine Löschung.</dd>
+<dt>Optionen</dt><dd><strong>Übertragen</strong> auf einen Nachfolger, wenn sie weiter gebraucht wird: Freigaben und Links bleiben erhalten. Geschieht das vor dem Export, kommt sie nicht ins Archiv, sie lebt ja weiter. Oder <strong>Freigaben entfernen</strong>, Links löschen bzw. das Wiki zurückziehen: Dann wird sie archiviert und später mit dem User gelöscht.</dd></dl></div>
+
+<div class="card" id="g"><h3><span class="mk g">G</span>Größe unbekannt</h3>
+<dl><dt>Erkennbar</dt><dd><code>(?)</code> statt einer Größe; die Summe nennt die Zahl solcher Bibliotheken.</dd>
+<dt>Bedeutung</dt><dd>Seafile berechnet Bibliotheksgrößen im Hintergrund und hat es hier noch nicht getan. Der Export funktioniert trotzdem; nur die Summe ist etwas ungenauer.</dd>
+<dt>Zu tun</dt><dd>Nichts.</dd></dl></div>
+
+<div class="card"><h3>Wer nicht in der Liste steht</h3>
+<dl><dt>Ohne LDAP</dt><dd>Deaktivierte User ohne LDAP-Konto, z.B. lokale Admin- oder Testkonten, werden übergangen (<code>ONLY_LDAP_USERS=true</code>). Darum kann die Liste kürzer sein als die Zahl aller deaktivierten User.</dd>
+<dt>Ausgeschlossen</dt><dd>User aus <code>EXCLUDE_USERS</code>.</dd></dl></div>
+</div>
+</section>
+
+<section id="beispiel">
+<h2>Beispiel: die Entscheidungen zum Bericht oben</h2>
+<p>So könnte die ausgefüllte Liste aussehen. Eine solche Tabelle ist auch eine gute Dokumentation, warum welcher Account wie behandelt wurde.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>User</th><th>Befund</th><th>Entscheidung</th><th>Umsetzung</th></tr></thead>
+<tbody>
+<tr><td>anna.schmidt@beispiel.de</td><td>Ausgeschieden; zwei Bibliotheken geteilt</td><td><span class="mk">A</span>Archivieren, <span class="mk r">F</span>Freigaben klären</td><td>„Auswertungen 2023“ auf die Projektleitung übertragen; Freigabelink am Panel-Datensatz löschen</td></tr>
+<tr><td>jonas.weber@beispiel.de</td><td>Ausgeschieden</td><td><span class="mk">A</span>Archivieren</td><td>Nichts</td></tr>
+<tr><td>lena.hoffmann@beispiel.de</td><td>Ausgeschieden; „privat“ verschlüsselt</td><td><span class="mk">A</span>Archivieren, <span class="mk r">E</span>„privat“ verwerfen</td><td>Rückfrage bei der Person ergab: nichts Dienstliches. Bibliothek „privat“ löschen</td></tr>
+<tr><td>markus.klein@beispiel.de</td><td>Praktikumskonto, keine relevanten Daten</td><td><span class="mk">C</span>Weg ohne Archiv</td><td>User in Seafile löschen</td></tr>
+<tr><td>petra.wolf@beispiel.de</td><td>In Elternzeit, kommt zurück</td><td><span class="mk">B</span>Account bleibt</td><td>In <code>EXCLUDE_USERS</code> eintragen</td></tr>
+<tr><td>tobias.berg@beispiel.de</td><td>Arbeitet noch, fehlte in der LDAP-Gruppe</td><td><span class="mk">D</span>Reaktivieren</td><td>In die Gruppe aufnehmen, LDAP-Sync abwarten</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="ablauf">
+<h2>Ablauf bis zum ersten echten Lauf</h2>
+<ol class="steps">
+<li><strong>Probelauf erzeugen</strong> mit dem Befehl oben und den Bericht sichern, z.B. in eine Datei umleiten.</li>
+<li><strong>Liste durchgehen</strong> und für jeden User A, B, C oder D festlegen, markierte Bibliotheken (E, F) zuordnen. Bei Unklarheiten Vorgesetzte oder Nachfolger fragen.</li>
+<li><strong>Entscheidungen umsetzen:</strong> <code>EXCLUDE_USERS</code> ergänzen, User löschen oder reaktivieren, Bibliotheken übertragen oder Freigaben entfernen.</li>
+<li><strong>Probelauf wiederholen,</strong> bis die Liste genau das zeigt, was archiviert werden soll.</li>
+<li><strong>Freigeben:</strong> In der <code>.env</code> <code>DRY_RUN=false</code> setzen und <code>MAX_USERS_PER_RUN</code> für eine Nacht auf die Zahl aus dem Probelauf erhöhen, dann <code>docker compose up -d</code>. Der Altbestand wird im nächsten nächtlichen Lauf exportiert. Bricht der Lauf ab, macht der nächste mit den restlichen Usern weiter.
+<div class="cmd"><pre>DRY_RUN=false
+MAX_USERS_PER_RUN=40</pre><button type="button" data-copy>Kopieren</button></div></li>
+<li><strong>Prüfen und zurückstellen:</strong> Mit <code>docker exec seafile-archiver seafile-archiver status</code> das Ergebnis ansehen, in einem User-Ordner stichprobenartig <code>sha256sum -c _SHA256SUMS</code> ausführen. Danach <code>MAX_USERS_PER_RUN</code> zurück auf den normalen Wert (Standard 5) und erneut <code>docker compose up -d</code>. Ab jetzt werden nur noch neu deaktivierte User archiviert.</li>
+</ol>
+</section>
+
+<section id="spaeter">
+<h2>Was später noch gemeldet wird</h2>
+<p>Erst wenn das Löschen eingeschaltet ist (<code>DELETE_AFTER_DAYS</code>), prüft das Tool vor jeder Löschung weitere Punkte. Sie erscheinen dann im Bericht unter „Löschung blockiert“ und lösen sich im nächsten Lauf von selbst, sobald die Ursache behoben ist.</p>
+<div class="later">
+<div><h3>Besitzer einer Gruppe</h3><p>Die Gruppe wäre nach dem Löschen verwaist. Übertragen: Systemverwaltung → Gruppen → Menü der Gruppe → Übertragen.</p></div>
+<div><h3>Links in fremden Bibliotheken</h3><p>Seafile löscht alle Links, die der User angelegt hat, auch in Gruppenbibliotheken. Werden sie gebraucht, legt ein Kollege sie neu an; danach die alten löschen (Systemverwaltung → Links).</p></div>
+<div><h3>Nach dem Export verändert</h3><p>Hat jemand mit Schreibrecht eine Bibliothek nach dem Export geändert, wird sie neu exportiert und die Löschfrist beginnt neu. Kein Handlungsbedarf.</p></div>
+</div>
+</section>
+</div>
+<footer class="wrap">seafile-archiver · Handlungsanweisung zum Probelauf · alle Namen und Werte sind Beispiele</footer>
+<script>
+{
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const text = b.previousElementSibling.textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Kopiert'; }
+      catch (e) { b.textContent = 'Markieren und kopieren'; }
+      setTimeout(() => { b.textContent = 'Kopieren'; }, 1800);
+    });
+  }
+  new MutationObserver(() => {
+    for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+      let i = 0, p = c;
+      while ((p = p.previousElementSibling)) i += p.colSpan;
+      c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+    }
+  }).observe(document, { childList: true, subtree: true });
+  for (const c of document.querySelectorAll('.stack td')) {
+    let i = 0, p = c;
+    while ((p = p.previousElementSibling)) i += p.colSpan;
+    c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+  }
+}
+</script>
+</body>
+</html>

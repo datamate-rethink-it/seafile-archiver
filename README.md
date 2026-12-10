@@ -206,6 +206,11 @@ einmalig bewusst freigegeben:
    - soll archiviert werden: nichts tun
    - kann ohne Archiv weg: vorher in Seafile löschen
    - Account soll bleiben: in `EXCLUDE_USERS` eintragen
+
+   Ausführlich, mit kommentiertem Beispielbericht und allen Optionen (auch verschlüsselte und
+   geteilte Bibliotheken), zum Weitergeben an den Admin:
+   [`docs/altbestand-entscheidungen.html`](docs/altbestand-entscheidungen.html)
+   (herunterladen und im Browser öffnen).
 4. **Platz prüfen:** Das Archivziel muss die Summe aus Schritt 2 aufnehmen.
 5. **Altbestand exportieren:** Für eine Nacht `MAX_USERS_PER_RUN` hochsetzen und
    `DRY_RUN=false`, Container mit `docker compose up -d` neu erstellen (`restart` übernimmt die
