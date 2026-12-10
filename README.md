@@ -153,7 +153,7 @@ Verschlüsselte Bibliotheken, nicht exportiert (bitte manuell klären):
 ```bash
 mkdir -p /opt/seafile-archiver/data
 cd /opt/seafile-archiver
-url=https://raw.githubusercontent.com/datamate-rethink-it/seafile-archiver/0.1.0
+url=https://raw.githubusercontent.com/datamate-rethink-it/seafile-archiver/1.0.0
 curl -fsSL -o compose.yml $url/compose.example.yml
 curl -fsSL -o .env $url/.env.example    # ausfüllen, siehe „Konfiguration“
 chmod 600 .env
