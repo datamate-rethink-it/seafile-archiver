@@ -72,8 +72,10 @@ ol.steps li::marker{font-weight:700;color:var(--blue)}
 table{border-collapse:collapse;width:100%;font-size:15.5px;margin-top:14px}
 th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
 th{font-weight:600;color:var(--muted);font-size:14px}
-td:first-child{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere}
-td .mk{display:inline-grid;margin-right:6px;vertical-align:-6px}
+td:first-child{font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap}
+td .tg{display:flex;gap:8px;align-items:flex-start}
+td .tg+.tg{margin-top:6px}
+td .tg .mk{flex:none;margin-top:1px;align-self:flex-start}
 .later{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 @media(max-width:820px){.later{grid-template-columns:minmax(0,1fr)}}
 .later div{border-top:3px solid var(--line);padding-top:10px}
@@ -124,6 +126,7 @@ footer{display:none}
 <p class="lead">Der Probelauf des seafile-archiver zeigt, was das Tool mit den bereits deaktivierten Usern tun würde. Bevor es live läuft, entscheiden Sie für jeden User, ob er archiviert, behalten, ohne Archiv gelöscht oder wieder aktiviert wird, und klären die markierten Bibliotheken.</p>
 <p class="note">Alle Namen, Größen und IDs in diesem Dokument sind Beispiele.</p>
 <div class="premise"><p><strong>Grundannahme: Deaktiviert heißt ausgeschieden.</strong> Jeder deaktivierte User mit LDAP-Konto wird archiviert, auch wenn er schon vor Jahren deaktiviert wurde. Was davon abweichen soll, legen Sie mit den Entscheidungen unten fest. In dieser Phase wird nichts gelöscht: Das Löschen ist aus, bis es später ausdrücklich eingeschaltet wird.</p></div>
+<div class="premise"><p><strong>Wo die Einstellungen liegen.</strong> Alle Einstellungen des Archivers stehen in seiner Datei <code>.env</code>, bei der Standardinstallation <code>/opt/seafile-archiver/.env</code>. Maßgeblich ist der Pfad hinter <code>env_file:</code> in der compose-Datei, in der der Archiver eingetragen ist. Nach jeder Änderung im Verzeichnis dieser compose-Datei <code>docker compose up -d</code> ausführen; <code>docker compose restart</code> liest die <code>.env</code> nicht neu ein.</p></div>
 </header>
 
 <nav class="scroll" aria-label="Abschnitte">
@@ -194,11 +197,11 @@ footer{display:none}
 
 <div class="card" id="b"><h3><span class="mk">B</span>Account bleibt unangetastet</h3>
 <dl><dt>Wann</dt><dd>Der Account ist nur pausiert, z.B. Elternzeit oder Sabbatical, oder es ist ein Funktionskonto.</dd>
-<dt>Zu tun</dt><dd>In der <code>.env</code> in <code>EXCLUDE_USERS</code> eintragen, kommagetrennt (Login, Mailadresse oder Seafile-ID). Danach den Container neu erstellen.</dd>
+<dt>Zu tun</dt><dd>In der <code>.env</code> (z.B. <code>/opt/seafile-archiver/.env</code>) in <code>EXCLUDE_USERS</code> eintragen, kommagetrennt (Login, Mailadresse oder Seafile-ID). Danach den Container neu erstellen.</dd>
 <dt>Ergebnis</dt><dd>Der User wird weder archiviert noch jemals gelöscht, auch nicht nachträglich.</dd></dl>
 <div class="cmd"><pre>EXCLUDE_USERS=petra.wolf@beispiel.de,kurs-konto@beispiel.de</pre><button type="button" data-copy>Kopieren</button></div>
 <div class="cmd"><pre>docker compose up -d</pre><button type="button" data-copy>Kopieren</button></div>
-<p class="note">Wichtig: <code>docker compose restart</code> übernimmt Änderungen an der <code>.env</code> nicht.</p></div>
+<p class="note">Im Verzeichnis der compose-Datei ausführen. <code>docker compose restart</code> übernimmt Änderungen an der <code>.env</code> nicht.</p></div>
 
 <div class="card" id="c"><h3><span class="mk">C</span>Weg ohne Archiv</h3>
 <dl><dt>Wann</dt><dd>Die Daten werden nicht gebraucht: Testkonten, Praktikanten ohne relevante Ablage, bereits anderweitig gesicherte Daten.</dd>
@@ -239,17 +242,17 @@ footer{display:none}
 
 <section id="beispiel">
 <h2>Beispiel: die Entscheidungen zum Bericht oben</h2>
-<p>So könnte die ausgefüllte Liste aussehen. Eine solche Tabelle ist auch eine gute Dokumentation, warum welcher Account wie behandelt wurde.</p>
+<p>So könnte die ausgefüllte Liste aussehen. Für jeden User gibt es genau eine Entscheidung A bis D. Hat er markierte Bibliotheken, wird für jede davon zusätzlich festgelegt, was mit ihr geschieht (E oder F). Eine solche Tabelle dokumentiert auch, warum welcher Account wie behandelt wurde.</p>
 <div class="scroll">
 <table class="stack">
-<thead><tr><th>User</th><th>Befund</th><th>Entscheidung</th><th>Umsetzung</th></tr></thead>
+<thead><tr><th>User</th><th>Befund</th><th>Entscheidung zum User</th><th>Markierte Bibliotheken</th><th>Umsetzung</th></tr></thead>
 <tbody>
-<tr><td>anna.schmidt@beispiel.de</td><td>Ausgeschieden; zwei Bibliotheken geteilt</td><td><span class="mk">A</span>Archivieren, <span class="mk r">F</span>Freigaben klären</td><td>„Auswertungen 2023“ auf die Projektleitung übertragen; Freigabelink am Panel-Datensatz löschen</td></tr>
-<tr><td>jonas.weber@beispiel.de</td><td>Ausgeschieden</td><td><span class="mk">A</span>Archivieren</td><td>Nichts</td></tr>
-<tr><td>lena.hoffmann@beispiel.de</td><td>Ausgeschieden; „privat“ verschlüsselt</td><td><span class="mk">A</span>Archivieren, <span class="mk r">E</span>„privat“ verwerfen</td><td>Rückfrage bei der Person ergab: nichts Dienstliches. Bibliothek „privat“ löschen</td></tr>
-<tr><td>markus.klein@beispiel.de</td><td>Praktikumskonto, keine relevanten Daten</td><td><span class="mk">C</span>Weg ohne Archiv</td><td>User in Seafile löschen</td></tr>
-<tr><td>petra.wolf@beispiel.de</td><td>In Elternzeit, kommt zurück</td><td><span class="mk">B</span>Account bleibt</td><td>In <code>EXCLUDE_USERS</code> eintragen</td></tr>
-<tr><td>tobias.berg@beispiel.de</td><td>Arbeitet noch, fehlte in der LDAP-Gruppe</td><td><span class="mk">D</span>Reaktivieren</td><td>In die Gruppe aufnehmen, LDAP-Sync abwarten</td></tr>
+<tr><td>anna.schmidt@beispiel.de</td><td>Ausgeschieden</td><td><div class="tg"><span class="mk">A</span><span>Archivieren</span></div></td><td><div class="tg"><span class="mk r">F</span><span>„Auswertungen 2023“: übertragen</span></div><div class="tg"><span class="mk r">F</span><span>„Panel-Datensatz“: Link entfernen</span></div></td><td>„Auswertungen 2023“ auf die Projektleitung übertragen; Freigabelink am Panel-Datensatz löschen</td></tr>
+<tr><td>jonas.weber@beispiel.de</td><td>Ausgeschieden</td><td><div class="tg"><span class="mk">A</span><span>Archivieren</span></div></td><td>keine</td><td>Nichts</td></tr>
+<tr><td>lena.hoffmann@beispiel.de</td><td>Ausgeschieden</td><td><div class="tg"><span class="mk">A</span><span>Archivieren</span></div></td><td><div class="tg"><span class="mk r">E</span><span>„privat“: verwerfen</span></div></td><td>Rückfrage ergab: nichts Dienstliches. Bibliothek „privat“ löschen</td></tr>
+<tr><td>markus.klein@beispiel.de</td><td>Praktikumskonto, keine relevanten Daten</td><td><div class="tg"><span class="mk">C</span><span>Weg ohne Archiv</span></div></td><td>keine</td><td>User in Seafile löschen</td></tr>
+<tr><td>petra.wolf@beispiel.de</td><td>In Elternzeit, kommt zurück</td><td><div class="tg"><span class="mk">B</span><span>Account bleibt</span></div></td><td>entfällt</td><td>In <code>EXCLUDE_USERS</code> eintragen</td></tr>
+<tr><td>tobias.berg@beispiel.de</td><td>Arbeitet noch, fehlte in der LDAP-Gruppe</td><td><div class="tg"><span class="mk">D</span><span>Reaktivieren</span></div></td><td>entfällt</td><td>In die Gruppe aufnehmen, LDAP-Sync abwarten</td></tr>
 </tbody>
 </table>
 </div>
@@ -262,7 +265,7 @@ footer{display:none}
 <li><strong>Liste durchgehen</strong> und für jeden User A, B, C oder D festlegen, markierte Bibliotheken (E, F) zuordnen. Bei Unklarheiten Vorgesetzte oder Nachfolger fragen.</li>
 <li><strong>Entscheidungen umsetzen:</strong> <code>EXCLUDE_USERS</code> ergänzen, User löschen oder reaktivieren, Bibliotheken übertragen oder Freigaben entfernen.</li>
 <li><strong>Probelauf wiederholen,</strong> bis die Liste genau das zeigt, was archiviert werden soll.</li>
-<li><strong>Freigeben:</strong> In der <code>.env</code> <code>DRY_RUN=false</code> setzen und <code>MAX_USERS_PER_RUN</code> für eine Nacht auf die Zahl aus dem Probelauf erhöhen, dann <code>docker compose up -d</code>. Der Altbestand wird im nächsten nächtlichen Lauf exportiert. Bricht der Lauf ab, macht der nächste mit den restlichen Usern weiter.
+<li><strong>Freigeben:</strong> In der <code>.env</code> (z.B. <code>/opt/seafile-archiver/.env</code>) <code>DRY_RUN=false</code> setzen und <code>MAX_USERS_PER_RUN</code> für eine Nacht auf die Zahl aus dem Probelauf erhöhen, dann <code>docker compose up -d</code>. Der Altbestand wird im nächsten nächtlichen Lauf exportiert. Bricht der Lauf ab, macht der nächste mit den restlichen Usern weiter.
 <div class="cmd"><pre>DRY_RUN=false
 MAX_USERS_PER_RUN=40</pre><button type="button" data-copy>Kopieren</button></div></li>
 <li><strong>Prüfen und zurückstellen:</strong> Mit <code>docker exec seafile-archiver seafile-archiver status</code> das Ergebnis ansehen, in einem User-Ordner stichprobenartig <code>sha256sum -c _SHA256SUMS</code> ausführen. Danach <code>MAX_USERS_PER_RUN</code> zurück auf den normalen Wert (Standard 5) und erneut <code>docker compose up -d</code>. Ab jetzt werden nur noch neu deaktivierte User archiviert.</li>
