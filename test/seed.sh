@@ -45,8 +45,11 @@ docker compose exec -T mariadb mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "
 admin_token=$(curl -sf -d username="$SEAFILE_ADMIN_EMAIL" -d password="$SEAFILE_ADMIN_PASSWORD" $S/api2/auth-token/ | jq -r .token)
 if [ "$admin_token" != "${SEAFILE_ADMIN_TOKEN:-}" ]; then
   sed -i "/^SEAFILE_ADMIN_TOKEN=/d" .env && echo "SEAFILE_ADMIN_TOKEN=$admin_token" >> .env
-  docker compose up -d archiver >/dev/null 2>&1   # neues Token übernehmen
 fi
+# Der Archiver startet erst jetzt: Seine Bind-Mounts (seafile.conf, storage) legt Seafile beim
+# ersten Start an, vorher verweigert Docker sie (create_host_path: false). Übernimmt auch ein
+# neues Token.
+docker compose --profile archiver up -d --build archiver
 
 ldap_token=$(curl -sf -X POST $L/auth/simple/login -H 'Content-Type: application/json' \
   -d "{\"username\":\"admin\",\"password\":\"$LLDAP_ADMIN_PASSWORD\"}" | jq -r .token)

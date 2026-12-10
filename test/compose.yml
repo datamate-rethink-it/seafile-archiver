@@ -35,7 +35,7 @@ services:
   seafile:
     image: ${SEAFILE_IMAGE}
     volumes:
-      - seafile:/shared
+      - ./seafile:/shared           # Bind-Mount, damit der Archiver einzelne Pfade einbinden kann
       - ./archiv:/archiv
     environment:
       - TIME_ZONE=Europe/Berlin
@@ -78,8 +78,19 @@ services:
   archiver:
     build: ..
     image: seafile-archiver:dev
+    profiles: [archiver]          # startet seed.sh, sobald Seafile seine Dateien angelegt hat
     volumes:
-      - seafile:/shared:ro          # Seafile-Daten und -Konfiguration, nur lesend
+      # wie in compose.example.yml: nur Storage-Konfiguration und Storage, nur lesend
+      - type: bind
+        source: ./seafile/seafile/conf/seafile.conf
+        target: /shared/seafile/conf/seafile.conf
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./seafile/seafile/seafile-data/storage
+        target: /shared/seafile/seafile-data/storage
+        read_only: true
+        bind: {create_host_path: false}
       - ./archiv:/archiv            # Ziel, auf das die Tape Library zugreift
       - ./data:/data                # Protokoll (SQLite)
     environment:
@@ -118,4 +129,3 @@ services:
 volumes:
   mariadb:
   lldap:
-  seafile:

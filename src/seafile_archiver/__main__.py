@@ -114,8 +114,16 @@ def cmd_check(cfg: Config) -> int:
             print("[--] Seafile-Storage: keine Bibliothek zum Testen gefunden")
     except Exception as e:
         result("Datenbank", False, str(e))
-    result("Seafile-Konfiguration", os.path.isfile(os.path.join(cfg.seafile_conf_dir, "seafile.conf")),
-           cfg.seafile_conf_dir)
+    seafile_conf = os.path.join(cfg.seafile_conf_dir, "seafile.conf")
+    if os.path.isfile(seafile_conf):
+        result("Seafile-Konfiguration", True, seafile_conf)
+    elif os.environ.get("SEAF_SERVER_STORAGE_TYPE"):
+        # seafobj nimmt den Storage dann aus der Umgebung und braucht keine seafile.conf
+        print(f"[--] Seafile-Konfiguration: {seafile_conf} nicht eingebunden, nicht nötig "
+              f"(SEAF_SERVER_STORAGE_TYPE={os.environ['SEAF_SERVER_STORAGE_TYPE']})")
+    else:
+        result("Seafile-Konfiguration", False,
+               f"{seafile_conf} fehlt (oder Storage per SEAF_SERVER_STORAGE_TYPE konfigurieren)")
     writable = os.path.isdir(cfg.archive_dir) and os.access(cfg.archive_dir, os.W_OK)
     if writable:
         st = os.statvfs(cfg.archive_dir)

@@ -42,8 +42,8 @@ flowchart LR
 
 ## Voraussetzungen
 
-- Seafile im Docker-Setup. Der Archiver braucht das Seafile-Volume (Konfiguration und Storage)
-  und das Docker-Netz der Datenbank.
+- Seafile im Docker-Setup. Der Archiver braucht aus dem Seafile-Volume nur die `seafile.conf` und
+  den Storage (bei S3 nur die Zugangsdaten), dazu das Docker-Netz der Datenbank.
 - **Getestet** mit Seafile Pro 13.0.19, mit und ohne LDAP, Storage auf Disk und S3 (MinIO),
   Archivziel lokal und SMB. Seafile CE und ältere Versionen sollten funktionieren (gleiches
   Objektformat und Datenbankschema), sind aber nicht getestet.
@@ -109,7 +109,7 @@ stateDiagram-v2
 | Löschen standardmäßig aus | ohne `DELETE_AFTER_DAYS` wird nie gelöscht |
 | `MAX_USERS_PER_RUN` (5) | Sind mehr User *neu* deaktiviert, bricht der Lauf ohne jede Aktion ab. Schützt vor einem kaputten LDAP-Filter, der alle User deaktiviert. |
 | `MAX_DELETIONS_PER_RUN` (10) | höchstens so viele Löschungen pro Lauf, der Rest folgt in den nächsten Nächten |
-| nur Lesezugriff | Seafile-Volume schreibgeschützt, Datenbank-User mit nur `SELECT`; einzige schreibende Aktion ist das Löschen per API |
+| nur Lesezugriff | nur `seafile.conf` und Storage eingebunden, schreibgeschützt; Datenbank-User mit nur `SELECT`; einzige schreibende Aktion ist das Löschen per API |
 
 ### Das Archiv
 
@@ -176,7 +176,25 @@ curl -d username=<admin> -d password=<passwort> https://seafile.example.com/api2
 ```
 
 **4. Container starten.** In `compose.yml` die Pfade anpassen: Seafile-Volume,
-Archivverzeichnis, Docker-Netz der Seafile-Datenbank. Dann:
+Archivverzeichnis, Docker-Netz der Seafile-Datenbank. Aus dem Seafile-Volume werden nur zwei
+Pfade eingebunden, beide schreibgeschützt:
+
+| Host (Seafile-Volume) | Container | Wofür |
+|---|---|---|
+| `seafile/conf/seafile.conf` | `/shared/seafile/conf/seafile.conf` | Storage-Backend und -Pfade |
+| `seafile/seafile-data/storage` | `/shared/seafile/seafile-data/storage` | Commits, Verzeichnisse, Datenblöcke |
+
+Lizenz, `seahub-data`, `seahub_settings.py` und Logs sieht der Archiver nicht. Bei **S3** entfällt
+der Storage-Pfad; stehen die S3-Einstellungen in der `.env` (`SEAF_SERVER_STORAGE_TYPE=s3` …),
+wird auch die `seafile.conf` nicht gebraucht. Nennt die `seafile.conf` einen eigenen Ort für den
+Storage (`dir = …`) oder eine Schlüsseldatei für verschlüsselten Storage (`[store_crypt]`), diese
+zusätzlich unter genau dem dort genannten Pfad einbinden.
+
+Die `seafile.conf` ist als einzelne Datei eingebunden: Wird sie auf dem Host geändert, den
+Archiver danach mit `docker compose up -d --force-recreate` neu erstellen, sonst sieht er unter
+Umständen noch die alte Fassung.
+
+Dann:
 
 ```bash
 docker compose up -d
@@ -364,8 +382,8 @@ verschlüsselt, leer, beschädigt).
 ```bash
 cd test
 cp .env.example .env      # Zufallswerte für die Secrets eintragen
-docker compose up -d --build
-./seed.sh
+docker compose up -d
+./seed.sh                 # startet zum Schluss auch den Archiver
 # bob in lldap (http://127.0.0.1:17170) aus der Gruppe "seafile" nehmen, dann:
 docker compose exec seafile /opt/seafile/seafile-server-latest/pro/pro.py ldapsync
 docker compose exec archiver seafile-archiver run --dry-run
@@ -373,12 +391,18 @@ docker compose exec archiver seafile-archiver run --dry-run
 ```
 
 - **S3:** `compose.s3.yml` ergänzt MinIO und stellt Seafile und Archiver auf S3 um
-  (`COMPOSE_FILE=compose.yml:compose.s3.yml`, vorher `docker compose down -v`). MinIO
+  (`COMPOSE_FILE=compose.yml:compose.s3.yml`, vorher zurücksetzen, siehe unten). MinIO
   veröffentlicht keine Docker-Images mehr; gegebenenfalls einen anderen S3-kompatiblen Server
   einsetzen.
 - **SMB:** `compose.smb.yml` ergänzt einen Samba-Server und bindet ihn per CIFS als `/archiv`
   ein. `SMB_MOUNT_OPTS=nomapposix` testet die strenge Variante, bei der SMB Sonderzeichen
   ablehnt.
+- **Zurücksetzen:** `docker compose --profile archiver down -v`, dann `seafile/`, `archiv/` und
+  `data/` löschen (gehören root: `docker run --rm -v "$PWD":/t alpine rm -rf /t/seafile /t/archiv /t/data`).
+- Seafile liegt als Bind-Mount in `test/seafile/`, damit der Archiver wie in
+  `compose.example.yml` nur `seafile.conf` und `storage` einbindet. Weil Docker diese Pfade
+  erst akzeptiert, wenn Seafile sie angelegt hat, startet `seed.sh` den Archiver
+  (Compose-Profil `archiver`).
 
 ### Release
 

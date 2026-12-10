@@ -8,7 +8,20 @@ services:
     restart: unless-stopped
     env_file: /opt/seafile-archiver/.env
     volumes:
-      - ${SEAFILE_VOLUME:-/opt/seafile-data}:/shared:ro   # Seafile-Daten + Konfiguration, nur lesend
+      # Aus dem Seafile-Volume nur, was gelesen wird, schreibgeschützt. Lizenz, seahub-data,
+      # seahub_settings.py und Logs bleiben draußen. Bei S3-Storage entfällt der zweite Eintrag.
+      # create_host_path: false, sonst legt Docker bei einem falschen Pfad ein leeres Verzeichnis
+      # im Seafile-Volume an, bei der seafile.conf sogar ein Verzeichnis statt der Datei.
+      - type: bind
+        source: ${SEAFILE_VOLUME:-/opt/seafile-data}/seafile/conf/seafile.conf
+        target: /shared/seafile/conf/seafile.conf
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SEAFILE_VOLUME:-/opt/seafile-data}/seafile/seafile-data/storage
+        target: /shared/seafile/seafile-data/storage
+        read_only: true
+        bind: {create_host_path: false}
       - /mnt/archiv:/archiv                              # Ziel für die Tape Library
       - /opt/seafile-archiver/data:/data                 # Protokoll (SQLite)
     networks:

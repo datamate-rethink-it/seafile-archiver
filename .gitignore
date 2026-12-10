@@ -1,4 +1,5 @@
 .env
 test/archiv/
 test/data/
+test/seafile/
 __pycache__/
