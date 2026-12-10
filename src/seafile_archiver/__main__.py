@@ -1,7 +1,7 @@
 """seafile-archiver: Bibliotheken deaktivierter Seafile-User archivieren.
 
   serve   läuft dauerhaft und startet zu den Zeiten in SCHEDULE (Standard im Container)
-  run     ein einzelner Lauf (--dry-run / --live überschreiben DRY_RUN)
+  run     ein einzelner Lauf (--dry-run / --live überschreiben DRY_RUN, --user beschränkt ihn)
   status  zeigt das Protokoll
   check   prüft Konfiguration, Datenbank, Storage-Zugriff, Archivverzeichnis und API
 """
@@ -158,6 +158,9 @@ def main() -> int:
     mode.add_argument("--live", action="store_true", help="echten Lauf erzwingen")
     p_run.add_argument("--max-users", type=int, metavar="N",
                        help="MAX_USERS_PER_RUN für diesen Lauf überschreiben (z.B. Altbestand beim Erststart)")
+    p_run.add_argument("--user", action="append", metavar="USER",
+                       help="nur diesen deaktivierten User bearbeiten (Login, Mailadresse oder Seafile-ID); "
+                            "mehrfach angeben oder kommagetrennt für mehrere")
     sub.add_parser("status")
     sub.add_parser("check")
     args = parser.parse_args()
@@ -171,6 +174,9 @@ def main() -> int:
     if args.cmd == "run":
         if args.dry_run or args.live:
             cfg = dataclasses.replace(cfg, dry_run=args.dry_run)
+        if args.user:
+            users = frozenset(v.strip().lower() for arg in args.user for v in arg.split(",") if v.strip())
+            cfg = dataclasses.replace(cfg, only_users=users)
         if args.max_users is not None:
             cfg = dataclasses.replace(cfg, max_users_per_run=args.max_users)
             try:

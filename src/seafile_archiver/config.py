@@ -115,6 +115,9 @@ class Config:
     schedule: tuple[str, ...]
     run_on_start: bool
 
+    # Nur per Kommandozeile (run --user): Lauf auf diese User beschränken; leer = alle
+    only_users: frozenset[str] = frozenset()
+
     @property
     def state_db(self) -> str:
         return os.path.join(self.state_dir, "archiver.sqlite")

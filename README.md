@@ -216,6 +216,22 @@ einmalig bewusst freigegeben:
    `DRY_RUN=false`, Container mit `docker compose up -d` neu erstellen (`restart` übernimmt die
    `.env` nicht). Bricht der Lauf ab, macht der nächste mit den
    restlichen Usern weiter. Stichprobe mit `sha256sum -c _SHA256SUMS`, dann auf Band sichern.
+
+   **Oder schrittweise:** Statt alles in einer Nacht lassen sich einzelne User gezielt von Hand
+   exportieren, z.B. zuerst die unkritischen Fälle, während andere noch geklärt werden.
+   `DRY_RUN` bleibt dabei `true`, `MAX_USERS_PER_RUN` unverändert:
+   ```bash
+   # 1. Probelauf nur für diesen User: zeigt Bibliotheken, Größe, Freigaben, Verschlüsselung
+   docker exec seafile-archiver seafile-archiver run --dry-run --user susi.super@example.com
+   # 2. echter Export nur für diesen User
+   docker exec seafile-archiver seafile-archiver run --live --user susi.super@example.com
+   ```
+   Alle übrigen User bleiben unberührt und gelten weiter als neu. Mehrere User: `--user`
+   wiederholen oder kommagetrennt angeben (`--user anna@example.com,bob@example.com`). Erlaubt
+   ist wie bei `EXCLUDE_USERS` der LDAP-Login, die Mailadresse oder die Seafile-ID. Passt ein
+   Name nicht (Tippfehler, User noch aktiv, in `EXCLUDE_USERS`, ohne LDAP-Konto), bricht der
+   Lauf ohne jede Aktion ab und nennt den Grund. Sind alle User erledigt, weiter mit Schritt 6
+   und `DRY_RUN=false`.
 6. **Normalbetrieb:** `MAX_USERS_PER_RUN` zurück auf den normalen Wert. Ab jetzt werden nur
    neu deaktivierte User archiviert.
 7. **Löschen einschalten**, sobald sich der Ablauf bewährt hat: `DELETE_AFTER_DAYS` setzen,
@@ -229,8 +245,14 @@ docker exec seafile-archiver seafile-archiver check                        # Kon
 docker exec seafile-archiver seafile-archiver run --dry-run                # Probelauf
 docker exec seafile-archiver seafile-archiver run --live                   # echter Lauf, sofort
 docker exec seafile-archiver seafile-archiver run --dry-run --max-users 50 # Schwelle für einen Lauf übergehen
+docker exec seafile-archiver seafile-archiver run --dry-run --user susi.super@example.com  # Probelauf nur für diesen User
+docker exec seafile-archiver seafile-archiver run --live --user susi.super@example.com     # nur diesen User bearbeiten
 docker exec seafile-archiver seafile-archiver status                       # User, Bibliotheken, letzte Läufe
 ```
+
+`--user` beschränkt einen Lauf auf die genannten deaktivierten User: Export, erneuter Versuch
+nach einem Fehler und, mit `DELETE_AFTER_DAYS`, das Löschen nach Ablauf der Frist. Für
+`MAX_USERS_PER_RUN` zählen nur sie.
 
 Der Container startet die Läufe selbst zu den Zeiten in `SCHEDULE`. Mit leerem `SCHEDULE` kann
 man sie auch extern auslösen, z.B. per Ofelia `job-exec` mit `seafile-archiver run`.

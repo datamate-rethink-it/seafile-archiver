@@ -265,9 +265,13 @@ footer{display:none}
 <li><strong>Liste durchgehen</strong> und für jeden User A, B, C oder D festlegen, markierte Bibliotheken (E, F) zuordnen. Bei Unklarheiten Vorgesetzte oder Nachfolger fragen.</li>
 <li><strong>Entscheidungen umsetzen:</strong> <code>EXCLUDE_USERS</code> ergänzen, User löschen oder reaktivieren, Bibliotheken übertragen oder Freigaben entfernen.</li>
 <li><strong>Probelauf wiederholen,</strong> bis die Liste genau das zeigt, was archiviert werden soll.</li>
-<li><strong>Freigeben:</strong> In der <code>.env</code> (z.B. <code>/opt/seafile-archiver/.env</code>) <code>DRY_RUN=false</code> setzen und <code>MAX_USERS_PER_RUN</code> für eine Nacht auf die Zahl aus dem Probelauf erhöhen, dann <code>docker compose up -d</code>. Der Altbestand wird im nächsten nächtlichen Lauf exportiert. Bricht der Lauf ab, macht der nächste mit den restlichen Usern weiter.
+<li><strong>Freigeben, alles auf einmal:</strong> In der <code>.env</code> (z.B. <code>/opt/seafile-archiver/.env</code>) <code>DRY_RUN=false</code> setzen und <code>MAX_USERS_PER_RUN</code> für eine Nacht auf die Zahl aus dem Probelauf erhöhen, dann <code>docker compose up -d</code>. Der Altbestand wird im nächsten nächtlichen Lauf exportiert. Bricht der Lauf ab, macht der nächste mit den restlichen Usern weiter.
 <div class="cmd"><pre>DRY_RUN=false
 MAX_USERS_PER_RUN=40</pre><button type="button" data-copy>Kopieren</button></div></li>
+<li><strong>Oder schrittweise freigeben:</strong> Einzelne User lassen sich gezielt von Hand exportieren, z.B. zuerst die unkritischen Fälle, während andere noch geklärt werden. Die <code>.env</code> bleibt dabei unverändert (<code>DRY_RUN=true</code>). Erst den Probelauf für den User ansehen, dann den echten Export starten:
+<div class="cmd"><pre>docker exec seafile-archiver seafile-archiver run --dry-run --user jonas.weber@beispiel.de</pre><button type="button" data-copy>Kopieren</button></div>
+<div class="cmd"><pre>docker exec seafile-archiver seafile-archiver run --live --user jonas.weber@beispiel.de</pre><button type="button" data-copy>Kopieren</button></div>
+Alle übrigen User bleiben unberührt. Mehrere User: <code>--user</code> wiederholen oder kommagetrennt angeben. Passt ein Name nicht, bricht der Lauf ohne jede Aktion ab und nennt den Grund. Sind alle User erledigt, <code>DRY_RUN=false</code> setzen und mit dem nächsten Schritt weitermachen.</li>
 <li><strong>Prüfen und zurückstellen:</strong> Mit <code>docker exec seafile-archiver seafile-archiver status</code> das Ergebnis ansehen, in einem User-Ordner stichprobenartig <code>sha256sum -c _SHA256SUMS</code> ausführen. Danach <code>MAX_USERS_PER_RUN</code> zurück auf den normalen Wert (Standard 5) und erneut <code>docker compose up -d</code>. Ab jetzt werden nur noch neu deaktivierte User archiviert.</li>
 </ol>
 </section>

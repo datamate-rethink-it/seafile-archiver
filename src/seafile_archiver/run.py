@@ -49,6 +49,7 @@ class Report:
         # Summen je Abschnitt: [User, Bibliotheken, Bytes, Bibliotheken mit unbekannter Größe]
         self.totals: dict[str, list[int]] = {}
         self.skipped = False  # übersprungen, weil noch ein Lauf aktiv war
+        self.only_users: frozenset[str] = frozenset()  # run --user
 
     def tally(self, section: str, repos: list, sizes: list[int | None]) -> None:
         t = self.totals.setdefault(section, [0, 0, 0, 0])
@@ -86,6 +87,8 @@ class Report:
         lines = [f"Seafile-Archivierung, Lauf vom {self.started:%d.%m.%Y %H:%M}"]
         if self.dry_run:
             lines.append("PROBELAUF: Es wurde nichts exportiert, gelöscht oder protokolliert.")
+        if self.only_users:
+            lines.append("Beschränkt auf: " + ", ".join(sorted(self.only_users)))
         for key, title in self.SECTIONS.items():
             if self.items[key]:
                 lines += ["", f"{title}:"]
@@ -122,6 +125,7 @@ class Archiver:
         self.db = SeafileDB(cfg)
         self.state = State(cfg.state_db)
         self.api = SeafileAPI(cfg) if cfg.seafile_url and cfg.seafile_api_token else None
+        self.selected: set[str] | None = None  # run --user: interne Seafile-IDs der gewählten User
 
     def close(self) -> None:
         self.db.close()
@@ -130,8 +134,16 @@ class Archiver:
     # ------------------------------------------------------------------ Ablauf
     def run(self) -> None:
         known = self.state.users()
+        inactive = self.db.inactive_users()
+        if self.cfg.only_users:
+            chosen = self._select(inactive)
+            if chosen is None:
+                return
+            inactive = chosen
+            self.selected = {u.email for u in chosen}
+            known = {email: st for email, st in known.items() if email in self.selected}
         new, retry = [], []
-        for user in self.db.inactive_users():
+        for user in inactive:
             if self.cfg.only_ldap_users and not user.uid:
                 continue
             if _is_excluded(self.cfg, user):
@@ -164,6 +176,29 @@ class Archiver:
             if user.email not in seen:
                 seen.add(user.email)
                 self._archive(user, retry=True)
+
+    def _select(self, inactive: list[User]) -> list[User] | None:
+        """run --user: die gewählten deaktivierten User. Passt ein Name nicht, wird ohne jede Aktion
+        abgebrochen, damit ein Tippfehler nicht still zu einem Lauf ohne Wirkung wird."""
+        chosen: dict[str, User] = {}
+        problems = []
+        for wanted in sorted(self.cfg.only_users):
+            hits = [u for u in inactive
+                    if wanted in {k.lower() for k in (u.email, u.uid, u.contact_email) if k}]
+            if not hits:
+                problems.append(f"{wanted}: kein deaktivierter User mit diesem Login, dieser Mailadresse "
+                                "oder Seafile-ID (Tippfehler? noch aktiv?)")
+            elif any(_is_excluded(self.cfg, u) for u in hits):
+                problems.append(f"{wanted}: steht in EXCLUDE_USERS")
+            elif self.cfg.only_ldap_users and not any(u.uid for u in hits):
+                problems.append(f"{wanted}: kein LDAP-Konto (ONLY_LDAP_USERS=true)")
+            else:
+                chosen.update((u.email, u) for u in hits)
+        if problems:
+            self.report.add("errors", "--user: " + "\n".join(problems)
+                            + "\nAbbruch ohne Export und ohne Löschung.")
+            return None
+        return list(chosen.values())
 
     # ---------------------------------------------------------- Reaktivierung
     def _check_reactivated(self, known) -> None:
@@ -321,6 +356,8 @@ class Archiver:
                and datetime.fromisoformat(st["exported_at"]) <= cutoff]
         due.sort(key=lambda item: item[1]["exported_at"])  # älteste Exporte zuerst
         for email, st in due:
+            if self.selected is not None and email not in self.selected:
+                continue
             user = self.db.get_user(email)
             if user is None or user.is_active:
                 continue  # bereits in _check_reactivated behandelt
@@ -401,6 +438,7 @@ class Archiver:
 
 def run_once(cfg: Config) -> Report:
     report = Report(cfg.dry_run)
+    report.only_users = cfg.only_users
     os.makedirs(cfg.state_dir, exist_ok=True)
     lock = open(os.path.join(cfg.state_dir, "archiver.lock"), "w")
     try:

@@ -267,3 +267,59 @@ def test_frist_braucht_api(cfg, monkeypatch):
     monkeypatch.delenv("SEAFILE_API_TOKEN")
     with pytest.raises(ConfigError):
         Config.from_env()
+
+
+# ------------------------------------------------------------ run --user
+def test_user_nur_gewaehlter_wird_exportiert(sf, cfg):
+    bob = sf.add("bob", lib())
+    others = [sf.add(f"u{i}", lib(f"L{i}")) for i in range(10)]  # mehr als MAX_USERS_PER_RUN
+    report = go(cfg, only_users=frozenset({"bob@example.com"}))
+    assert "Beschränkt auf: bob@example.com" in report.render()
+    assert status(cfg, bob) == "exported"
+    assert os.listdir(cfg.archive_dir) == ["bob"]
+    state = run.State(cfg.state_db)
+    assert set(state.users()) == {bob}  # die anderen gelten beim nächsten Lauf weiter als neu
+    state.close()
+    report = run.run_once(cfg)
+    assert report.items["errors"] and "10 neu deaktivierte User" in report.items["errors"][0]
+    assert all(o not in sf.deleted for o in others)
+
+
+def test_user_per_login_oder_seafile_id(sf, cfg):
+    bob = sf.add("bob", lib("B"))
+    carol = sf.add("carol", lib("C"))
+    go(cfg, only_users=frozenset({"bob", carol}))
+    assert status(cfg, bob) == status(cfg, carol) == "exported"
+
+
+@pytest.mark.parametrize("wanted, reason", [
+    ("bobb@example.com", "kein deaktivierter User"),
+    ("alice@example.com", "kein deaktivierter User"),  # aktiv
+    ("eve@example.com", "EXCLUDE_USERS"),
+    ("dave@example.com", "kein LDAP-Konto"),
+])
+def test_user_unpassend_bricht_ohne_aktion_ab(sf, cfg, wanted, reason):
+    bob = sf.add("bob", lib())
+    sf.add("alice", lib(), active=True)
+    sf.add("eve", lib())
+    sf.add("dave", lib(), uid=False)
+    report = run.run_once(dataclasses.replace(cfg, only_users=frozenset({"bob@example.com", wanted}),
+                                              exclude_users=frozenset({"eve@example.com"})))
+    assert reason in report.items["errors"][0]
+    assert "Abbruch ohne Export" in report.items["errors"][0]
+    assert os.listdir(cfg.archive_dir) == []
+    state = run.State(cfg.state_db)
+    assert bob not in state.users()
+    state.close()
+
+
+def test_user_loescht_nur_den_gewaehlten(sf, cfg):
+    bob = sf.add("bob", lib("B"))
+    carol = sf.add("carol", lib("C"))
+    go(cfg)
+    age(cfg, 31)
+    go(cfg, only_users=frozenset({"carol"}))
+    assert sf.deleted == [carol]
+    assert status(cfg, bob) == "exported"
+    go(cfg)
+    assert sf.deleted == [carol, bob]
